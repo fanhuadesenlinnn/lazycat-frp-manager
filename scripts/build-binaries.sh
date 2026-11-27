@@ -21,7 +21,7 @@ for ARCH in amd64 arm64; do
       cd "${FRP_PANEL_DIR}"
       CGO_ENABLED=0 GOOS=linux GOARCH="${ARCH}" go build -trimpath \
         -ldflags "-s -w" \
-        -o "${OUT_DIR}/frp-panel-client" ./cmd/frpp
+        -o "${OUT_DIR}/frp-panel-client" ./cmd/frppc
     )
   fi
 done

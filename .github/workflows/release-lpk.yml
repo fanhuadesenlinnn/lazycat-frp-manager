@@ -1,0 +1,134 @@
+name: Build and Release LazyCat LPK
+
+on:
+  workflow_dispatch:
+    inputs:
+      create_github_release:
+        description: '构建完成后自动发布为 GitHub Release'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-lpk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.1'
+          cache: false
+
+      - name: Run unit tests
+        run: |
+          go vet ./...
+          go test -race -count=1 ./...
+
+      - name: Checkout fanhuadesenlinnn/frp-panel
+        uses: actions/checkout@v4
+        with:
+          repository: fanhuadesenlinnn/frp-panel
+          ref: main
+          path: .upstream/frp-panel
+          persist-credentials: false
+
+      - name: Resolve version and GHCR image
+        id: meta
+        run: |
+          version=$(sed -n 's/^version:[[:space:]]*//p' package.yml | head -n1 | tr -d ' \r')
+          repo_lower=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${repo_lower}:$version" >> "$GITHUB_OUTPUT"
+
+      - name: Compile linux/amd64 and linux/arm64 binaries
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          FRP_PANEL_DIR="$PWD/.upstream/frp-panel" VERSION="$VERSION" bash scripts/build-binaries.sh
+
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push multi-arch image to GHCR
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          repo_lower=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')
+          bash scripts/build-image.sh --push --repo "ghcr.io/${repo_lower}" --tag "$VERSION" --no-latest
+
+  package:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install pinned LazyCat CLI
+        run: npm install --prefix .tools --no-audit --no-fund @lazycatcloud/lzc-cli@2.0.9
+
+      - name: Login to LazyCat developer account
+        env:
+          LAZYCAT_USERNAME: ${{ secrets.LAZYCAT_USERNAME }}
+          LAZYCAT_PASSWORD: ${{ secrets.LAZYCAT_PASSWORD }}
+        run: node scripts/lazycat-store.mjs login
+
+      - name: Copy images to registry.lazycat.cloud and build LPKs
+        env:
+          PUBLIC_IMAGE: ${{ needs.build.outputs.image }}
+        run: |
+          for arch in amd64 arm64; do
+            STORE_ARCH="$arch" node scripts/lazycat-store.mjs package
+          done
+          (cd dist && sha256sum *.lpk IMAGE-*.txt lzc-manifest-*.yml package-*.json > SHA256SUMS)
+
+      - name: Upload LPK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lazycat-frp-manager-v${{ needs.build.outputs.version }}
+          path: |
+            dist/*.lpk
+            dist/IMAGE-*.txt
+            dist/lzc-manifest-*.yml
+            dist/package-*.json
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: inputs.create_github_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.build.outputs.version }}
+          name: v${{ needs.build.outputs.version }}
+          generate_release_notes: true
+          files: |
+            dist/*.lpk
+            dist/SHA256SUMS
