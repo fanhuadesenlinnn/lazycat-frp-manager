@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FRP 客户端管家 · LazyCat</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 12h16M12 4l8 8-8 8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">FRP 客户端管家</div>
+          <div class="brand-sub" id="appVersion">LazyCat · 加载中</div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-block" id="btnNewConn">
+        <span>＋</span> 新建面板连接
+      </button>
+
+      <div class="sidebar-section-label">已配置的连接 <span id="connCountBadge" class="pill-count">0</span></div>
+      <div class="conn-list" id="connList">
+        <div class="empty-mini">暂无连接，点击上方新建</div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sse-indicator" id="sseStatus">
+          <span class="dot dot-muted"></span>
+          <span>实时连接中...</span>
+        </div>
+        <button class="icon-btn" id="btnTheme" title="切换深浅色主题" aria-label="切换深浅色主题">🌓</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">在线连接</div>
+          <div class="kpi-value"><span id="kpiRunning">0</span><span class="kpi-total"> / <span id="kpiTotal">0</span></span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">活跃隧道</div>
+          <div class="kpi-value"><span id="kpiTunnelsRunning">0</span><span class="kpi-total"> / <span id="kpiTunnelsTotal">0</span></span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">看门狗自愈</div>
+          <div class="kpi-value" id="kpiHeals">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">客户端内核</div>
+          <div class="kpi-value kpi-sm" id="kpiBinState">检测中</div>
+        </div>
+      </section>
+
+      <div id="emptyState" class="empty-stage hidden">
+        <div class="empty-icon">🔌</div>
+        <h2>还没有配置 FRP 面板连接</h2>
+        <p>从你的 frp-panel Master 复制客户端启动命令，一键解析即可托管运行、开启断线看门狗自愈并查看实时日志。</p>
+        <button class="btn btn-primary" id="btnEmptyCreate">＋ 立即添加第一个连接</button>
+      </div>
+
+      <div id="detailView" class="detail-view hidden">
+        <header class="detail-header card">
+          <div class="detail-title-group">
+            <div class="title-row">
+              <h1 id="detailName">—</h1>
+              <span class="status-badge" id="detailStateBadge">已停止</span>
+              <span class="status-badge badge-subtle" id="detailRpcBadge">RPC 未知</span>
+            </div>
+            <div class="meta-row">
+              <span class="mono" id="detailClientId">—</span>
+              <span class="sep">·</span>
+              <span class="mono" id="detailApiUrl">—</span>
+              <span class="sep">·</span>
+              <span class="mono" id="detailRpcUrl">—</span>
+            </div>
+          </div>
+          <div class="action-bar">
+            <button class="btn btn-success" id="btnStart">启动</button>
+            <button class="btn btn-secondary" id="btnRestart">重启</button>
+            <button class="btn btn-danger-soft" id="btnStop">停止</button>
+            <button class="btn btn-ghost" id="btnEdit">编辑</button>
+            <button class="btn btn-ghost danger-text" id="btnDelete">删除</button>
+          </div>
+        </header>
+
+        <section class="info-grid">
+          <div class="card">
+            <div class="card-head">
+              <h3>运行态与看门狗保护</h3>
+              <span class="muted-text" id="detailRuntimeMsg">—</span>
+            </div>
+            <div class="kv-grid">
+              <div class="kv"><span class="k">进程 PID</span><span class="v mono" id="kvPid">—</span></div>
+              <div class="kv"><span class="k">已运行</span><span class="v" id="kvUptime">—</span></div>
+              <div class="kv"><span class="k">异常重启次数</span><span class="v" id="kvRestarts">0</span></div>
+              <div class="kv"><span class="k">看门狗自愈</span><span class="v" id="kvWatchdog">—</span></div>
+            </div>
+            <div id="watchdogBanner" class="alert-banner hidden"></div>
+            <div id="errorBanner" class="alert-banner alert-error hidden"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>隧道状态</h3>
+              <span class="muted-text" id="tunnelSummary">0 条</span>
+            </div>
+            <div id="tunnelList" class="tunnel-list">
+              <div class="empty-mini">暂无上报隧道（客户端上线后自动显示）</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h3>双端一键诊断（本地端口 & 公网入口）</h3>
+            <span class="muted-text">1 秒区分是本地服务未启动、FRP 断连还是公网 502</span>
+          </div>
+          <div class="probe-row">
+            <input type="text" id="probeLocal" class="input mono" placeholder="本地服务，如 127.0.0.1:18080 或 192.168.123.183:5000">
+            <input type="text" id="probePublic" class="input mono" placeholder="公网入口，如 https://seafile.linkzen.cc">
+            <button class="btn btn-primary" id="btnRunProbe">立即探测</button>
+          </div>
+          <div id="probeResults" class="probe-results hidden"></div>
+        </section>
+
+        <section class="card log-card">
+          <div class="card-head">
+            <h3>实时日志流</h3>
+            <div class="log-tools">
+              <input type="text" id="logFilter" class="input input-sm" placeholder="筛选关键字...">
+              <label class="toggle-inline">
+                <input type="checkbox" id="logAutoScroll" checked> 自动滚动
+              </label>
+              <button class="btn btn-ghost btn-sm" id="btnCopyLogs">复制</button>
+              <button class="btn btn-ghost btn-sm" id="btnClearLogs">清空</button>
+            </div>
+          </div>
+          <div class="log-terminal" id="logTerminal"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- 新建/编辑弹窗 -->
+  <div class="modal-backdrop hidden" id="connModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="modalTitle">新建面板连接</h2>
+        <button class="icon-btn" id="btnCloseModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="parse-box">
+          <label class="field-label">快捷导入：粘贴 frp-panel Master 生成的客户端启动命令</label>
+          <div class="parse-row">
+            <textarea id="pasteCmd" class="textarea mono" rows="2" placeholder="例如：./frp-panel client -s <密钥> -i admin.c.home --api-url https://frpp.linkzen.cc --rpc-url wss://frpp.linkzen.cc"></textarea>
+            <button class="btn btn-secondary" id="btnParseCmd" type="button">智能解析</button>
+          </div>
+          <div id="parseHint" class="hint-text"></div>
+        </div>
+
+        <form id="connForm" class="form-grid">
+          <div class="field">
+            <label class="field-label">连接名称</label>
+            <input type="text" id="fName" class="input" placeholder="如：加州主控 - 家里懒猫" required>
+          </div>
+          <div class="field">
+            <label class="field-label">客户端 ID (-i)</label>
+            <input type="text" id="fClientId" class="input mono" placeholder="admin.c.yuanlazy" required>
+          </div>
+          <div class="field field-full">
+            <label class="field-label">客户端密钥 (-s) <span class="muted-text" id="secretTip"></span></label>
+            <input type="password" id="fSecret" class="input mono" placeholder="输入或粘贴客户端密钥">
+          </div>
+          <div class="field">
+            <label class="field-label">API URL (--api-url)</label>
+            <input type="text" id="fApiUrl" class="input mono" placeholder="https://frpp.linkzen.cc:443" required>
+          </div>
+          <div class="field">
+            <label class="field-label">RPC URL (--rpc-url)</label>
+            <input type="text" id="fRpcUrl" class="input mono" placeholder="wss://frpp.linkzen.cc:443" required>
+          </div>
+          <div class="field">
+            <label class="field-label">日志级别</label>
+            <select id="fLogLevel" class="input">
+              <option value="info">info（推荐）</option>
+              <option value="warn">warn（精简）</option>
+              <option value="debug">debug（排障）</option>
+              <option value="error">error（仅错误）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label">看门狗假死超时（秒）</label>
+            <input type="number" id="fWatchdogTimeout" class="input" min="20" max="600" value="45">
+          </div>
+
+          <div class="field field-full switch-row">
+            <label class="switch-item"><input type="checkbox" id="fAutoStart" checked> 容器启动时自动运行</label>
+            <label class="switch-item"><input type="checkbox" id="fWatchdog" checked> 开启看门狗断连自愈（推荐）</label>
+            <label class="switch-item"><input type="checkbox" id="fRemoteShell"> 允许远程终端（高危，默认关）</label>
+            <label class="switch-item"><input type="checkbox" id="fFunctions"> 允许 Serverless 函数（默认关）</label>
+          </div>
+        </form>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="btnCancelModal" type="button">取消</button>
+        <button class="btn btn-secondary" id="btnSaveOnly" type="button">仅保存</button>
+        <button class="btn btn-primary" id="btnSaveStart" type="button">保存并启动</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

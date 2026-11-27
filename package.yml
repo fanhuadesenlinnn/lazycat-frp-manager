@@ -1,0 +1,21 @@
+package: cc.linkzen.frpmanager
+version: 1.0.0
+name: FRP 客户端管家
+description: 新一代懒猫微服 frp-panel 客户端管理应用：内置断连假死看门狗自愈、SSE 实时日志流、双端一键诊断与多面板托管。
+author: fanhuadesenlinnn
+license: MIT
+homepage: https://github.com/fanhuadesenlinnn/lazycat-frp-manager
+min_os_version: 1.5.0
+unsupported_platforms:
+  - tvos
+locales:
+  zh-CN:
+    name: FRP 客户端管家
+    description: 新一代懒猫微服 frp-panel 客户端管理应用：内置断连假死看门狗自愈、SSE 实时日志流、双端一键诊断与多面板托管。
+  en-US:
+    name: FRP Manager
+    description: Modern frp-panel client manager for LazyCat microserver with active watchdog self-healing, SSE live logs, and dual-endpoint diagnostics.
+permissions:
+  required:
+    - net.internet
+    - net.lan

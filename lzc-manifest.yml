@@ -1,0 +1,32 @@
+usage: |
+  新一代懒猫微服 FRP 客户端管理中心：
+  - 支持同时托管多个 frp-panel 面板连接，一键粘贴 Master 启动命令智能解析。
+  - 内置主动健康看门狗（Active Watchdog）：自动检测连接假死/RPC 失联/隧道全断并自愈重连。
+  - 使用 Host 网络，127.0.0.1 即懒猫宿主机；管理界面通过私有 Unix Socket 通信，不暴露宿主机 TCP 端口。
+  - 内置本地端口与公网入口双端一键诊断工具，及 SSE 零轮询实时日志流。
+
+application:
+  image: registry.lazycat.cloud/u2982125700/fanhuadesenlinnn/lazycat-frp-manager:1.0.0
+  subdomain: frp
+  background_task: true
+  routes:
+    - /=exec://18080,/app/start.sh
+  environment:
+    - LZCFRP_ROLE=gateway
+
+services:
+  client:
+    image: registry.lazycat.cloud/u2982125700/fanhuadesenlinnn/lazycat-frp-manager:1.0.0
+    network_mode: host
+    binds:
+      - /lzcapp/var/frp-manager:/lzcapp/var/frp-manager
+    environment:
+      - LZCFRP_ROLE=backend
+      - LZCFRP_REQUIRE_ADMIN=1
+      - LZCFRP_TRUST_INGRESS=1
+    healthcheck:
+      test: [CMD-SHELL, "test -S /lzcapp/var/frp-manager/manager.sock"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 3
