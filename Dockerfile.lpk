@@ -1,0 +1,7 @@
+FROM alpine:3.21
+ARG TARGETARCH
+RUN apk add --no-cache ca-certificates
+COPY --chmod=755 content/bin/linux-${TARGETARCH}/ /app/bin/linux-${TARGETARCH}/
+COPY --chmod=755 content/start.sh /app/start.sh
+RUN /app/bin/linux-${TARGETARCH}/lzc-frp-manager --version
+CMD ["/app/start.sh"]
