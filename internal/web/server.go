@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -136,11 +137,21 @@ func (s *Server) ensureManaged(id string) *managedConn {
 			EnableRemoteShell: c.EnableRemoteShell,
 			EnableFunctions:   c.EnableFunctions,
 		}
+		workDir := s.store.WorkDir(id)
+		if absDir, err := filepath.Abs(workDir); err == nil {
+			workDir = absDir
+		}
+		env := append(
+			ls.Env(),
+			"CLIENT_WORKER_WORKERD_WORK_DIR="+filepath.Join(workDir, "workerd"),
+			"DEBUG_PROFILER_ENABLED=false",
+			"FRPP_RUNTIME_STATUS_FILE="+filepath.Join(workDir, "frpp-runtime.json"),
+		)
 		return supervisor.Spec{
 			Path:            s.opts.ClientBinary,
 			Args:            ls.Argv(),
-			Env:             ls.Env(),
-			Dir:             s.store.WorkDir(id),
+			Env:             env,
+			Dir:             workDir,
 			WatchdogEnabled: c.WatchdogEnabled,
 			WatchdogTimeout: time.Duration(c.WatchdogTimeoutS) * time.Second,
 		}, nil

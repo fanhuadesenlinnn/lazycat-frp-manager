@@ -1,5 +1,5 @@
 package: cc.linkzen.frpmanager
-version: 1.0.0
+version: 1.0.1
 name: FRP 客户端管家
 description: 新一代懒猫微服 frp-panel 客户端管理应用：内置断连假死看门狗自愈、SSE 实时日志流、双端一键诊断与多面板托管。
 author: fanhuadesenlinnn

@@ -2,10 +2,13 @@ package logbuf
 
 import (
 	"bytes"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
 )
+
+var ansiEscapeRe = regexp.MustCompile(`\x1b\[[0-9;]*[a-zA-Z]`)
 
 // Entry is one structured log line emitted by a connection or supervisor.
 type Entry struct {
@@ -75,7 +78,7 @@ func (r *Ring) Append(level, msg string) {
 }
 
 func (r *Ring) pushLocked(raw string) {
-	line := strings.TrimSpace(raw)
+	line := strings.TrimSpace(ansiEscapeRe.ReplaceAllString(raw, ""))
 	if line == "" {
 		return
 	}
