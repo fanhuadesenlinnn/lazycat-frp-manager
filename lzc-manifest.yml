@@ -6,7 +6,7 @@ usage: |
   - 内置本地端口与公网入口双端一键诊断工具，及 SSE 零轮询实时日志流。
 
 application:
-  image: registry.lazycat.cloud/u2982125700/fanhuadesenlinnn/lazycat-frp-manager:1.0.2
+  image: registry.lazycat.cloud/u2982125700/fanhuadesenlinnn/lazycat-frp-manager:1.0.3
   subdomain: frp
   background_task: true
   routes:
@@ -16,7 +16,7 @@ application:
 
 services:
   client:
-    image: registry.lazycat.cloud/u2982125700/fanhuadesenlinnn/lazycat-frp-manager:1.0.2
+    image: registry.lazycat.cloud/u2982125700/fanhuadesenlinnn/lazycat-frp-manager:1.0.3
     network_mode: host
     binds:
       - /lzcapp/var/frp-manager:/lzcapp/var/frp-manager

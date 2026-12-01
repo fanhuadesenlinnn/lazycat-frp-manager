@@ -55,6 +55,7 @@ func (l LaunchSpec) Env() []string {
 		"LOGGER_FRP_LOGGER_LEVEL=" + level,
 		"CLIENT_FEATURES_ENABLE_REMOTE_SHELL=" + strconv.FormatBool(l.EnableRemoteShell),
 		"CLIENT_FEATURES_ENABLE_FUNCTIONS=" + strconv.FormatBool(l.EnableFunctions),
+		"CLIENT_FEATURES_ENABLE_UPGRADE=false",
 	}
 }
 
@@ -69,6 +70,7 @@ var allowedEnv = map[string]bool{
 	"LOGGER_FRP_LOGGER_LEVEL":             true,
 	"CLIENT_FEATURES_ENABLE_REMOTE_SHELL": true,
 	"CLIENT_FEATURES_ENABLE_FUNCTIONS":    true,
+	"CLIENT_FEATURES_ENABLE_UPGRADE":      true,
 }
 
 var programNames = map[string]bool{
